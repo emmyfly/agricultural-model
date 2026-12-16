@@ -1,192 +1,115 @@
 # AgriLM: Nigerian Agricultural Advisor
 
-AgriLM is an agricultural decision-support application designed to help farmers and agricultural stakeholders access reliable, contextual recommendations using AI and a local knowledge base. The project combines a retrieval-augmented generation (RAG) approach, voice input support, and plant disease image classification to provide an intelligent agricultural assistant.
+AgriLM is an offline farming assistant for Nigerian farmers. It answers questions about crops, soil, fertilizer, pests, irrigation, storage, livestock and markets using a small local language model and a Nigerian knowledge base. It also accepts voice questions and diagnoses plant diseases from leaf photos.
 
-## Overview
+Everything runs on an ordinary CPU laptop. No internet connection is needed once the models are downloaded.
 
-This project was developed to support Nigerian agriculture by addressing common farming needs such as:
+## Features
 
-- crop and soil guidance
-- fertilizer recommendations
-- pest and disease information
-- irrigation and storage advice
-- market-related agricultural insights
-- plant disease identification from uploaded images
+- **Chat advisor**: a local LLM (Qwen2.5 1.5B/3B through llama.cpp) answers using reference text retrieved from `knowledge/`.
+- **Nigerian language handling**: Pidgin phrases are normalised and local crop names (ugu, egusi, agbado, rogo, shinkafa, ata rodo...) are annotated with their English names. The model answers in the farmer's language.
+- **Voice input**: speech is transcribed locally with whisper.cpp.
+- **Plant disease diagnosis**: an ONNX image classifier trained on PlantVillage identifies the disease, then the advisor gives treatment and prevention steps.
 
-AgriLM is built to work with a local knowledge base and an LLM backend, enabling offline or semi-offline agricultural assistance without requiring internet connectivity for core responses.
+## How it works
 
-## Key Features
-
-- AI-powered agricultural advisory assistant
-- retrieval-augmented knowledge base for farming guidance
-- voice input transcription via Whisper
-- plant disease classification from image uploads
-- farmer-friendly web interface
-- support for Nigerian agricultural context and crop information
-- modular design for future expansion and customization
-
-## Application Capabilities
-
-### Agricultural Advisory
-The system answers common questions about:
-
-- crop selection
-- soil conditions
-- fertilizer use
-- protected cultivation practices
-- irrigation management
-- storage and post-harvest handling
-- livestock support and farm operations
-
-### Disease Detection
-The model supports plant image classification and provides recommendations for likely disease categories with confidence estimates.
-
-### Voice Interaction
-The application accepts voice input and transcribes it before processing the farmer's question.
-
-## Project Structure
-
-```text
-.
-├── README.md
-├── agrilm.py
-├── baseline.py
-├── baseline_3b.py
-├── image_classifier.py
-├── index.html
-├── preprocessor.py
-├── rag.py
-├── start.sh
-├── system_prompt.txt
-├── web_app.py
-├── .gitignore
-├── data/
-│   └── PlantVillage
-├── knowledge/
-│   ├── extension_services.txt
-│   ├── irrigation.txt
-│   ├── livestock_basics.txt
-│   ├── market_prices.txt
-│   ├── nigerian_crops.txt
-│   ├── pest_disease.txt
-│   ├── soil_and_fertilizer.txt
-│   └── storage_processing.txt
-├── anaconda_projects/
-└── ...
+```
+question ──► preprocessor (Pidgin + local names) ──► BM25 search over knowledge/ ──┐
+                                                                                  ├──► llama-server ──► answer
+leaf photo ──► ONNX classifier ──► disease label ──► BM25 search ────────────────┘
+voice ──► ffmpeg ──► whisper.cpp ──► text ──► (as a question)
 ```
 
-## Technologies Used
+Conversation history is kept on the server (last `AGRILM_MAX_HISTORY_TURNS` exchanges per session) so it always fits the model's context.
 
-- Python
-- Flask-like HTTP server implementation for the web interface
-- Jupyter notebooks for experimentation
-- ONNX-based plant disease classification
-- Whisper-based speech transcription
-- Retrieval-augmented generation (RAG)
-- Local agricultural knowledge base
+## Project structure
 
-## Requirements
-
-Before running the project, install the required Python dependencies:
-
-```bash
-pip install requests numpy pandas matplotlib
 ```
-
-Additional system requirements may include:
-
-- Python 3.10+
-- ffmpeg for audio conversion
-- a running local LLM backend on port 8080
-- Whisper model files for transcription
-- trained image classification model assets
+web_app.py           Flask web server: /ask, /transcribe, /classify, /reset, /health
+index.html           Browser UI
+agrilm.py            Terminal chat
+config.py            All settings (overridable with environment variables)
+llm.py               Client for the llama-server chat API
+rag.py               BM25 retrieval over knowledge/
+preprocessor.py      Pidgin and local crop name normalisation
+image_classifier.py  ONNX plant disease classifier
+benchmark.py         Speed and answer-quality benchmark for the served model
+notebooks/           Training notebook for the plant disease classifier
+system_prompt.txt    Advisor instructions
+knowledge/           Knowledge base (plain text, blank line between sections)
+tests/               pytest suite (no models needed)
+start.sh             Starts llama-server
+```
 
 ## Setup
 
-1. Clone the repository:
+Requires Python 3.10+, and `ffmpeg` for voice input.
 
 ```bash
 git clone https://github.com/emmyfly/agricultural-model.git
 cd agricultural-model
+python -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
 ```
 
-2. Ensure the local knowledge files in the `knowledge/` folder are present.
+### 1. Language model
 
-3. Prepare the AI model backend and ensure it is running locally at:
-
-```text
-http://localhost:8080/v1/chat/completions
-```
-
-4. Start the application:
+Build [llama.cpp](https://github.com/ggml-org/llama.cpp) and download a GGUF model, e.g. `qwen2.5-1.5b-instruct-q4_k_m.gguf` from Hugging Face. Then:
 
 ```bash
-python web_app.py
+LLAMA_SERVER=~/llama.cpp/build/bin/llama-server \
+LLM_MODEL=~/models/qwen2.5-1.5b-instruct-q4_k_m.gguf \
+./start.sh
 ```
 
-5. Open the app in a browser at:
+### 2. Plant disease model (optional)
 
-```text
-http://localhost:5001
-```
+Put `plant_disease_model.onnx` and `plant_disease_classes.json` (a JSON list of class names in output order) in `models/`. Without them the app still runs; image diagnosis is disabled.
 
-## Running the Application
+To train these files yourself, open [`notebooks/train_plant_disease_classifier.ipynb`](notebooks/train_plant_disease_classifier.ipynb) in Google Colab with a T4 GPU and run all cells (about 30-40 minutes). It downloads PlantVillage, fine-tunes MobileNetV2, reports accuracy on a held-out test set, and exports the two files plus `metrics.json`.
 
-The application provides a web interface for:
+### 3. Voice input (optional)
 
-- asking farming questions
-- uploading plant images
-- transcribing voice messages
-- receiving AI-assisted agricultural guidance
+Build [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and download `ggml-base.bin` (multilingual). Point AgriLM at it with `AGRILM_WHISPER_CLI` and `AGRILM_WHISPER_MODEL`.
 
-You can also run the terminal version via:
+### 4. Run
 
 ```bash
-python agrilm.py
+python web_app.py        # web UI at http://127.0.0.1:5001
+python agrilm.py         # or the terminal version
 ```
 
-## Knowledge Base
+Check what is available at `http://127.0.0.1:5001/health`.
 
-The project includes files under `knowledge/` that store agricultural guidance on topics such as:
+## Configuration
 
-- crop information
-- fertilizer and soil recommendations
-- irrigation practices
-- pest and disease management
-- livestock basics
-- market prices
-- extension services
-- storage and post-harvest systems
+| Variable | Default | Purpose |
+|---|---|---|
+| `AGRILM_LLM_URL` | `http://localhost:8080/v1/chat/completions` | llama-server endpoint |
+| `AGRILM_MAX_TOKENS` | `400` | Maximum answer length |
+| `AGRILM_TEMPERATURE` | `0.4` | Sampling temperature |
+| `AGRILM_MAX_HISTORY_TURNS` | `4` | Past exchanges kept per conversation |
+| `AGRILM_MODEL_DIR` | `./models` | Classifier model folder |
+| `AGRILM_WHISPER_CLI` | `~/whisper.cpp/build/bin/whisper-cli` | whisper.cpp binary |
+| `AGRILM_WHISPER_MODEL` | `~/whisper.cpp/models/ggml-base.bin` | whisper model |
+| `AGRILM_HOST` / `AGRILM_PORT` | `127.0.0.1` / `5001` | Web server address. Use `0.0.0.0` to allow phones on the same Wi-Fi |
+| `AGRILM_MAX_UPLOAD_MB` | `10` | Upload size limit |
 
-## Model Workflow
+## Tests and benchmark
 
-The application workflow uses a retrieval-based pipeline:
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+python benchmark.py --label "Qwen2.5-1.5B Q4_K_M" --rag --out results.json
+```
 
-1. the user submits a question or image
-2. relevant knowledge is retrieved from the local agricultural documents
-3. the question is enriched with contextual information
-4. the LLM provides a grounded response
-5. the final answer is shown to the user in the interface
+## Extending the knowledge base
 
-## Future Improvements
+Add a `.txt` file to `knowledge/`. Separate topics with a blank line and start each with a clear heading (e.g. `COWPEA APHIDS: ...`), since headings carry most of the search weight. Restart the app to reload.
 
-Planned enhancements include:
+## Limitations
 
-- expanding the knowledge base with more region-specific agricultural data
-- improving yield prediction and crop recommendation models
-- adding more disease classes and stronger classification performance
-- integrating mobile-friendly interfaces
-- adding support for additional local languages
-- improving analytics and reporting features for farmers
-
-## License
-
-This project currently does not include a formal license file. If you plan to publish or distribute it publicly, consider adding an open-source license such as MIT.
-
-## Contact
-
-For questions or collaboration opportunities, contact the project maintainer or update this section with your preferred communication details.
-
-## Notes
-
-AgriLM is designed as a practical agricultural intelligence tool for farmers, researchers, and developers working in AI-driven agricultural support and decision-making.
+- Market prices in `knowledge/market_prices.txt` are estimates and go out of date quickly.
+- The classifier is trained on PlantVillage lab photos; accuracy on real field photos is lower. Low-confidence results are flagged to the farmer.
+- Small models can still make mistakes. Advice on chemicals and dosages should be confirmed with an extension officer (ADP) before use.
+- The built-in Flask server is meant for a single machine or small local network, not public internet hosting.

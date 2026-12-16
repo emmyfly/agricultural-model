@@ -1,0 +1,31 @@
+TOMATO LATE BLIGHT (Phytophthora infestans): Spreads fast in cool, wet, humid weather, especially rainy season and Jos Plateau highlands. Symptoms: large dark water-soaked patches on leaves, white mould under leaves in humid mornings, brown greasy rot on fruit. Control: remove and destroy infected plants, avoid overhead watering, wide spacing for airflow. Spray mancozeb or copper fungicide preventively; metalaxyl + mancozeb (e.g. Ridomil Gold) once disease appears. Do not plant tomato after potato or tomato on the same land.
+
+TOMATO EARLY BLIGHT (Alternaria solani): Common on older lower leaves. Symptoms: brown spots with rings like a target, yellowing around spots, leaves drop from bottom up. Control: remove lower infected leaves, mulch to stop soil splash, rotate crops for 2-3 years, spray mancozeb or chlorothalonil every 7-10 days in wet weather. Feed plants well, weak plants suffer more.
+
+TOMATO BACTERIAL SPOT (Xanthomonas): Small dark greasy spots on leaves and raised scabby spots on fruit. Spread by rain splash and infected seed. Control: use clean certified seed, avoid working in wet fields, copper-based sprays (copper oxychloride) reduce spread. No cure once severe - remove badly affected plants. Rotate away from tomato and pepper.
+
+TOMATO SEPTORIA LEAF SPOT (Septoria lycopersici): Many small round spots with grey centres and dark edges on lower leaves. Control: remove infected leaves, mulch, stake plants, rotate crops, spray mancozeb or chlorothalonil.
+
+TOMATO LEAF MOLD (Passalora fulva): Pale yellow patches on upper leaf surface with olive-green velvety mould underneath. Mostly in greenhouses and very humid conditions. Control: improve ventilation, reduce humidity, avoid wetting leaves, copper or mancozeb sprays.
+
+TOMATO TARGET SPOT (Corynespora cassiicola): Brown spots with rings on leaves, stems and fruit in hot humid weather. Control: good spacing, remove crop debris after harvest, rotate crops, mancozeb or chlorothalonil sprays.
+
+TOMATO SPIDER MITES (two-spotted spider mite): Tiny mites under leaves causing yellow speckling, fine webbing, leaves dry out. Worse in hot dry season (harmattan). Control: spray water under leaves, neem oil or soap solution, abamectin miticide for heavy attack. Avoid broad-spectrum insecticides that kill natural enemies.
+
+TOMATO YELLOW LEAF CURL VIRUS (TYLCV): Spread by whitefly. Symptoms: leaves curl upward, turn yellow at edges, plants stunted, few fruits. No chemical cure. Control: uproot and destroy infected plants early, control whitefly with neem or yellow sticky traps, raise seedlings under insect-proof net, use tolerant varieties.
+
+TOMATO MOSAIC VIRUS: Light and dark green mottling on leaves, leaf distortion. Spread by hands, tools and tobacco users. No cure. Control: remove infected plants, wash hands and tools with soap, do not smoke near plants, use clean seed.
+
+PEPPER BACTERIAL SPOT (Xanthomonas): Water-soaked spots turning brown on bell pepper and tatashe leaves, leaves drop, fruit scabs. Control: clean seed, rotation away from pepper and tomato, copper sprays, avoid overhead irrigation.
+
+POTATO LATE BLIGHT (Phytophthora infestans): Main potato disease on Jos Plateau in rainy season. Dark water-soaked leaf patches, white mould underneath, tubers rot. Control: plant certified seed potato, preventive mancozeb sprays, metalaxyl + mancozeb when disease starts, hill up soil over tubers, destroy infected haulms before harvest.
+
+POTATO EARLY BLIGHT (Alternaria solani): Target-like brown rings on older leaves. Control: crop rotation, balanced fertilizer, mancozeb or chlorothalonil sprays, remove crop debris.
+
+MAIZE NORTHERN LEAF BLIGHT (Exserohilum turcicum): Long cigar-shaped grey-green to tan lesions on maize leaves. Worse in humid Guinea Savanna and Middle Belt. Control: resistant varieties from IITA or seed companies, crop rotation, bury or remove crop residue, fungicide only for valuable seed crops.
+
+MAIZE COMMON RUST (Puccinia sorghi): Small brick-red to brown powdery pustules on both leaf surfaces. Control: resistant or tolerant varieties, early planting, fungicide (e.g. mancozeb or triazoles) only if severe before tasseling.
+
+MAIZE GRAY LEAF SPOT (Cercospora zeae-maydis): Rectangular grey to tan lesions limited by leaf veins. Favoured by humid weather and continuous maize. Control: rotate with legumes like soybean or cowpea, resistant varieties, manage crop residue.
+
+HEALTHY PLANT: If the image shows a healthy leaf, keep up good practice: crop rotation, clean seed, balanced fertilizer, weed control, and scout the farm weekly for pests and disease signs.
