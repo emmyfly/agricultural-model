@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+<meta charset="utf-8">
 <title>AgriLM - Nigerian Agricultural Advisor</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -21,6 +22,7 @@ body { font-family: sans-serif; background: #f0f4f0; height: 100vh; display: fle
 .mic { background: #c62828; }
 .mic.recording { background: #ff5252; animation: pulse 1s infinite; }
 .cam { background: #e65100; }
+.reset { background: #607d8b !important; }
 @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
 .preview { max-width: 200px; border-radius: 8px; margin-top: 4px; }
 </style>
@@ -41,18 +43,44 @@ body { font-family: sans-serif; background: #f0f4f0; height: 100vh; display: fle
 <button class="cam" onclick="document.getElementById('imgInput').click()">📷</button>
 <button class="mic" id="micBtn" onclick="toggleRecord()">Mic</button>
 <button onclick="send()">Ask</button>
+<button class="reset" onclick="resetChat()" title="Start a new conversation">New</button>
 </div>
 <script>
 var chat = document.getElementById("chat");
 var input = document.getElementById("input");
 var micBtn = document.getElementById("micBtn");
 var imgInput = document.getElementById("imgInput");
-var history = [];
+var sessionId = localStorage.getItem("agrilm_session") || null;
 var mediaRecorder = null;
 var audioChunks = [];
 var isRecording = false;
+var busy = false;
 
-input.addEventListener("keypress", function(e) { if(e.key==="Enter") send(); });
+// Always insert text with textContent so model output or user input can never run as HTML.
+function addMsg(cls, text) {
+    var div = document.createElement("div");
+    div.className = "msg " + cls;
+    div.textContent = text;
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+    return div;
+}
+
+function rememberSession(id) {
+    if (id) { sessionId = id; localStorage.setItem("agrilm_session", id); }
+}
+
+// Parse JSON whether the request succeeded or failed; failures carry {"error": "..."}.
+function postJSON(url, options) {
+    return fetch(url, options).then(function(r) {
+        return r.json().catch(function() { return {}; }).then(function(data) {
+            if (!r.ok) throw new Error(data.error || ("Server error " + r.status));
+            return data;
+        });
+    });
+}
+
+input.addEventListener("keydown", function(e) { if (e.key === "Enter") send(); });
 
 imgInput.addEventListener("change", function() {
     if (this.files && this.files[0]) {
@@ -62,24 +90,29 @@ imgInput.addEventListener("change", function() {
 });
 
 function toggleRecord() {
-    if (isRecording) { stopRecord(); }
-    else { startRecord(); }
+    if (isRecording) { stopRecord(); } else { startRecord(); }
 }
 
 function startRecord() {
+    if (!navigator.mediaDevices || !window.MediaRecorder) {
+        addMsg("bot", "Voice recording is not supported in this browser.");
+        return;
+    }
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream) {
         mediaRecorder = new MediaRecorder(stream);
         audioChunks = [];
         mediaRecorder.ondataavailable = function(e) { audioChunks.push(e.data); };
         mediaRecorder.onstop = function() {
-            var blob = new Blob(audioChunks, { type: "audio/wav" });
-            sendAudio(blob);
+            var blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || "audio/webm" });
             stream.getTracks().forEach(function(t) { t.stop(); });
+            sendAudio(blob);
         };
         mediaRecorder.start();
         isRecording = true;
         micBtn.classList.add("recording");
         micBtn.textContent = "Stop";
+    }).catch(function() {
+        addMsg("bot", "Microphone access was blocked. Allow the microphone or type your question.");
     });
 }
 
@@ -91,76 +124,73 @@ function stopRecord() {
 }
 
 function sendAudio(blob) {
-    chat.innerHTML += "<div class='msg user'>[ Voice message - transcribing... ]</div>";
-    chat.scrollTop = chat.scrollHeight;
+    var placeholder = addMsg("user", "[ Voice message - transcribing... ]");
     var formData = new FormData();
-    formData.append("audio", blob, "recording.wav");
-    fetch("/transcribe", { method: "POST", body: formData }).then(function(r) {
-        return r.json();
-    }).then(function(data) {
-        var last = chat.querySelectorAll(".user");
-        last[last.length-1].textContent = data.text;
+    formData.append("audio", blob, "recording.webm");
+    postJSON("/transcribe", { method: "POST", body: formData }).then(function(data) {
+        placeholder.remove();
         input.value = data.text;
         send();
     }).catch(function(e) {
-        chat.innerHTML += "<div class='msg bot'>Could not transcribe audio. Try typing instead.</div>";
+        placeholder.textContent = "[ Voice message ]";
+        addMsg("bot", e.message || "Could not transcribe audio. Try typing instead.");
     });
 }
 
 function sendImage(file) {
-    var reader = new FileReader();
-    reader.onload = function(e) {
-        chat.innerHTML += "<div class='msg user'><img src='" + e.target.result + "' class='preview'><br>Analyzing crop image...</div>";
-        chat.scrollTop = chat.scrollHeight;
-    };
-    reader.readAsDataURL(file);
-
-    chat.innerHTML += "<div class='msg bot' id='imgloading'>Identifying plant disease...</div>";
-    chat.scrollTop = chat.scrollHeight;
+    var userMsg = addMsg("user", "Analyzing crop image...");
+    var img = document.createElement("img");
+    img.className = "preview";
+    img.src = URL.createObjectURL(file);
+    userMsg.prepend(img, document.createElement("br"));
+    var loading = addMsg("bot", "Identifying plant disease...");
 
     var formData = new FormData();
-    formData.append("image", file, "crop.jpg");
+    formData.append("image", file, file.name || "crop.jpg");
+    if (sessionId) formData.append("session_id", sessionId);
     var q = input.value.trim();
-    if (q) {
-        formData.append("question", q);
-        input.value = "";
-    }
+    if (q) { formData.append("question", q); input.value = ""; }
 
-    fetch("/classify", { method: "POST", body: formData }).then(function(r) {
-        return r.json();
-    }).then(function(data) {
-        var el = document.getElementById("imgloading");
-        if (el) el.remove();
-        chat.innerHTML += "<div class='msg diagnosis'>🔬 " + data.diagnosis + " (" + data.confidence + " confidence)</div>";
-        chat.innerHTML += "<div class='msg bot'>" + data.answer + "</div>";
-        chat.scrollTop = chat.scrollHeight;
+    postJSON("/classify", { method: "POST", body: formData }).then(function(data) {
+        loading.remove();
+        rememberSession(data.session_id);
+        addMsg("diagnosis", "🔬 " + data.diagnosis + " (" + data.confidence + " confidence)");
+        addMsg("bot", data.answer);
     }).catch(function(e) {
-        var el = document.getElementById("imgloading");
-        if (el) el.remove();
-        chat.innerHTML += "<div class='msg bot'>Could not analyze image. Try again.</div>";
+        loading.remove();
+        addMsg("bot", e.message || "Could not analyze image. Try again.");
     });
 }
 
 function send() {
     var q = input.value.trim();
-    if(!q) return;
+    if (!q || busy) return;
+    busy = true;
     input.value = "";
-    chat.innerHTML += "<div class='msg user'>" + q + "</div>";
-    chat.innerHTML += "<div class='msg bot' id='loading'>Thinking...</div>";
-    chat.scrollTop = chat.scrollHeight;
-    fetch("/ask", {
+    addMsg("user", q);
+    var loading = addMsg("bot", "Thinking...");
+    postJSON("/ask", {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({question: q, history: history})
-    }).then(function(r) { return r.json(); }).then(function(data) {
-        history = data.history;
-        document.getElementById("loading").remove();
-        chat.innerHTML += "<div class='msg bot'>" + data.answer + "</div>";
-        chat.scrollTop = chat.scrollHeight;
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: q, session_id: sessionId })
+    }).then(function(data) {
+        loading.remove();
+        rememberSession(data.session_id);
+        addMsg("bot", data.answer);
     }).catch(function(e) {
-        document.getElementById("loading").remove();
-        chat.innerHTML += "<div class='msg bot'>Error. Make sure llama-server is running.</div>";
-    });
+        loading.remove();
+        addMsg("bot", e.message || "Error. Make sure llama-server is running.");
+    }).finally(function() { busy = false; });
+}
+
+function resetChat() {
+    if (sessionId) {
+        fetch("/reset", { method: "POST", headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ session_id: sessionId }) });
+    }
+    sessionId = null;
+    localStorage.removeItem("agrilm_session");
+    while (chat.children.length > 1) chat.removeChild(chat.lastChild);
 }
 </script>
 </body>

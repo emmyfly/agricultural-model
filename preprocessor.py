@@ -20,9 +20,7 @@ PIDGIN_MAP = [
     (r"\bdem\b", "them"),
     (r"\bdis\b", "this"),
     (r"\bdat\b", "that"),
-    (r"\bfit\b", "can"),
     (r"\bsabi\b", "know"),
-    (r"\bplenty\b", "many"),
     (r"\bwey\b", "that"),
     (r"\buna\b", "you"),
 ]
@@ -56,20 +54,29 @@ WORD_MAP = {
     "rogo": "cassava",
 }
 
+# One regex over every local name, longest first, so multi-word names like "ata rodo"
+# match before their parts and each word is annotated at most once.
+_WORD_RE = re.compile(
+    r"\b(" + "|".join(re.escape(k) for k in sorted(WORD_MAP, key=len, reverse=True)) + r")\b",
+    flags=re.IGNORECASE,
+)
+
+
 def preprocess(text):
-    # Step 1: Pidgin to English
+    """Normalise Pidgin phrases to English and annotate local crop names / misspellings.
+
+    Local names are kept and the English name is added in brackets, e.g. "ugu (fluted pumpkin)",
+    so the language model still sees the farmer's own words.
+    """
+    if not text:
+        return ""
+    # Step 1: Pidgin to English (multi-word patterns are listed first)
     for pattern, replacement in PIDGIN_MAP:
         text = re.sub(pattern, replacement, text, flags=re.IGNORECASE)
     # Step 2: Local names and misspellings to English
-    words = text.split()
-    processed = []
-    for word in words:
-        lower = word.lower().strip(".,!?")
-        if lower in WORD_MAP:
-            processed.append(word + " (" + WORD_MAP[lower] + ")")
-        else:
-            processed.append(word)
-    return " ".join(processed)
+    text = _WORD_RE.sub(lambda m: f"{m.group(0)} ({WORD_MAP[m.group(0).lower()]})", text)
+    return " ".join(text.split())
+
 
 if __name__ == "__main__":
     tests = [
@@ -78,6 +85,7 @@ if __name__ == "__main__":
         "my rogo don rot",
         "abeg which kain fertlizer good for agbado",
         "water no dey, how i go do irigation",
+        "where i fit buy ata rodo seed",
     ]
     for q in tests:
         print(f"IN:  {q}")

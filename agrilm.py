@@ -1,75 +1,75 @@
-import requests
-import os
+"""AgriLM terminal chat."""
 import re
+
+import config
+import llm
+from preprocessor import preprocess
 from rag import get_context
 
-URL = "http://localhost:8080/v1/chat/completions"
+SYSTEM = config.load_system_prompt()
 
-prompt_path = os.path.join(os.path.dirname(__file__), "system_prompt.txt")
-with open(prompt_path, "r") as f:
-    SYSTEM = f.read()
-
-history = [{"role": "system", "content": SYSTEM}]
-last_suggestions = []
 
 def extract_suggestions(answer):
+    """Pick out follow-up suggestions written as '>> 1. ...' lines."""
     suggestions = []
     for line in answer.split("\n"):
-        match = re.match(r'>>\s*(\d+)\.\s*(.+)', line)
+        match = re.match(r">>\s*(\d+)\.\s*(.+)", line.strip())
         if match:
             suggestions.append(match.group(2).strip())
     return suggestions
 
-def ask(question):
+
+def ask(question, history):
+    question = preprocess(question)
     context = get_context(question)
-    if context:
-        enriched = context + "\n\n" + question
-    else:
-        enriched = question
-    
-    history.append({"role": "user", "content": enriched})
-    
-    response = requests.post(URL, json={
-        "messages": history,
-        "max_tokens": 256,
-        "temperature": 0.7,
-    })
-    data = response.json()
-    answer = data["choices"][0]["message"]["content"]
-    
-    history.append({"role": "assistant", "content": answer})
+    enriched = f"{context}\n\n{question}" if context else question
+    answer = llm.chat(llm.build_messages(SYSTEM, history, enriched))
+    history.extend([{"role": "user", "content": question}, {"role": "assistant", "content": answer}])
     return answer
 
-print("=" * 50)
-print("  AgriLM - Nigerian Agricultural Advisor")
-print("  Offline AI · No Internet Required")
-print("  Powered by Qwen2.5-3B + Nigerian Agri Knowledge Base")
-print("  Type 'quit' to exit | 'clear' to reset")
-print("  Type a number to select a suggested question")
-print("=" * 50)
 
-while True:
-    question = input("\nFarmer: ")
-    if question.lower() in ["quit", "exit", "q"]:
-        print("Goodbye! Happy farming!")
-        break
-    if question.lower() == "clear":
-        history = [{"role": "system", "content": SYSTEM}]
-        last_suggestions = []
-        print("Conversation cleared.")
-        continue
-    if not question.strip():
-        continue
-    
-    if question.strip().isdigit() and last_suggestions:
-        idx = int(question.strip()) - 1
-        if 0 <= idx < len(last_suggestions):
+def main():
+    history = []
+    last_suggestions = []
+    print("=" * 50)
+    print("  AgriLM - Nigerian Agricultural Advisor")
+    print("  Offline AI · No Internet Required")
+    print("  Type 'quit' to exit | 'clear' to reset")
+    print("  Type a number to select a suggested question")
+    print("=" * 50)
+
+    while True:
+        try:
+            question = input("\nFarmer: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print("\nGoodbye! Happy farming!")
+            break
+        if question.lower() in ("quit", "exit", "q"):
+            print("Goodbye! Happy farming!")
+            break
+        if question.lower() == "clear":
+            history.clear()
+            last_suggestions = []
+            print("Conversation cleared.")
+            continue
+        if not question:
+            continue
+        if question.isdigit() and last_suggestions:
+            idx = int(question) - 1
+            if not 0 <= idx < len(last_suggestions):
+                print("Invalid selection. Ask your question directly.")
+                continue
             question = last_suggestions[idx]
             print(f"  >> {question}")
-        else:
-            print("Invalid selection. Ask your question directly.")
+
+        try:
+            answer = ask(question, history)
+        except llm.LLMError as e:
+            print(f"\n[Error] {e}\nMake sure llama-server is running (./start.sh).")
             continue
-    
-    answer = ask(question)
-    print("\nAgriLM:", answer)
-    last_suggestions = extract_suggestions(answer)
+        print("\nAgriLM:", answer)
+        last_suggestions = extract_suggestions(answer)
+
+
+if __name__ == "__main__":
+    main()
