@@ -9,3 +9,6 @@ __pycache__/
 .pytest_cache/
 *.save
 *.swp
+outputs/
+PlantVillage-Dataset/
+.ipynb_checkpoints/

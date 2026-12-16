@@ -34,6 +34,7 @@ rag.py               BM25 retrieval over knowledge/
 preprocessor.py      Pidgin and local crop name normalisation
 image_classifier.py  ONNX plant disease classifier
 benchmark.py         Speed and answer-quality benchmark for the served model
+notebooks/           Training notebook for the plant disease classifier
 system_prompt.txt    Advisor instructions
 knowledge/           Knowledge base (plain text, blank line between sections)
 tests/               pytest suite (no models needed)
@@ -64,6 +65,8 @@ LLM_MODEL=~/models/qwen2.5-1.5b-instruct-q4_k_m.gguf \
 ### 2. Plant disease model (optional)
 
 Put `plant_disease_model.onnx` and `plant_disease_classes.json` (a JSON list of class names in output order) in `models/`. Without them the app still runs; image diagnosis is disabled.
+
+To train these files yourself, open [`notebooks/train_plant_disease_classifier.ipynb`](notebooks/train_plant_disease_classifier.ipynb) in Google Colab with a T4 GPU and run all cells (about 30-40 minutes). It downloads PlantVillage, fine-tunes MobileNetV2, reports accuracy on a held-out test set, and exports the two files plus `metrics.json`.
 
 ### 3. Voice input (optional)
 
